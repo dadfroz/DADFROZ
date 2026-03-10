@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DADFROZ INTEREST MANAGER</title>
+
+<style>
+
+*{box-sizing:border-box;font-family:Segoe UI,Arial}
+
+body{
+margin:0;
+background:linear-gradient(135deg,#0f0f1a,#1b0033,#0f0f1a);
+color:white;
+}
+
+header{
+text-align:center;
+padding:20px;
+font-size:28px;
+font-weight:700;
+background:linear-gradient(90deg,#8a2cff,#c44dff);
+}
+
+.container{
+max-width:1100px;
+margin:auto;
+padding:20px;
+}
+
+.card{
+background:rgba(255,255,255,0.05);
+border:1px solid rgba(255,255,255,0.1);
+padding:20px;
+border-radius:12px;
+margin-bottom:20px;
+}
+
+input,select{
+width:100%;
+padding:12px;
+margin:8px 0;
+border:none;
+border-radius:8px;
+background:#111;
+color:white;
+}
+
+button{
+padding:8px 12px;
+border:none;
+border-radius:8px;
+cursor:pointer;
+font-weight:600;
+}
+
+.addBtn{
+background:#8a2cff;
+color:white;
+width:100%;
+}
+
+.receive{background:#00c6ff;color:white}
+.close{background:#ff9800;color:white}
+.cancel{background:#4caf50;color:white}
+
+table{
+width:100%;
+border-collapse:collapse;
+margin-top:10px;
+}
+
+th{
+background:#7a2cff;
+padding:12px;
+}
+
+td{
+padding:12px;
+border-bottom:1px solid rgba(255,255,255,0.1);
+}
+
+.statusOpen{color:#00ff9d;font-weight:bold}
+.statusClosed{color:#ff5252;font-weight:bold}
+.statusPending{color:#ffc107;font-weight:bold}
+
+.timer{
+font-size:12px;
+color:#ffc107;
+}
+
+.search{margin-bottom:10px}
+
+.note{font-size:12px;color:#bbb}
+
+</style>
+</head>
+
+<body>
+
+<header>DADFROZ INTEREST MANAGER</header>
+
+<div class="container">
+
+<div class="card">
+
+<h3>Add Person</h3>
+
+<input id="name" placeholder="Person Name">
+<input id="loan" type="number" placeholder="Loan Amount">
+<input id="rate" type="number" placeholder="Interest %">
+<input id="interestAmount" type="number" placeholder="Interest Amount ₹">
+
+<select id="period">
+<option value="Day">Per Day</option>
+<option value="Week">Per Week</option>
+<option value="Month">Per Month</option>
+</select>
+
+<div class="note">Enter ONLY one: Interest % OR Interest Amount</div>
+
+<button class="addBtn" onclick="addPerson()">Add Person</button>
+
+</div>
+
+<div class="card">
+
+<h3>People</h3>
+
+<input class="search" id="search" placeholder="Search person..." onkeyup="searchPerson()">
+
+<table id="table">
+
+<tr>
+<th>Name</th>
+<th>Loan</th>
+<th>Interest</th>
+<th>Received</th>
+<th>Status</th>
+<th>Actions</th>
+</tr>
+
+</table>
+
+</div>
+
+</div>
+
+<script>
+
+let people = JSON.parse(localStorage.getItem("people")) || [];
+
+function save(){
+localStorage.setItem("people",JSON.stringify(people));
+}
+
+function calcInterest(loan,rate,period){
+
+let interest=(loan*rate)/100;
+
+if(period=="Day") return (interest/30).toFixed(2);
+if(period=="Week") return (interest/4).toFixed(2);
+if(period=="Month") return interest.toFixed(2);
+
+}
+
+function addPerson(){
+
+let name=document.getElementById("name").value;
+let loan=parseFloat(document.getElementById("loan").value);
+let rate=document.getElementById("rate").value;
+let interestAmount=document.getElementById("interestAmount").value;
+let period=document.getElementById("period").value;
+
+if(name=="" || loan==""){
+alert("Enter name and loan amount");
+return;
+}
+
+if(rate=="" && interestAmount==""){
+alert("Enter Interest % OR Interest Amount");
+return;
+}
+
+if(rate!="" && interestAmount!=""){
+alert("Enter only one");
+return;
+}
+
+let interestDisplay="";
+
+if(rate!=""){
+let amount=calcInterest(loan,rate,period);
+interestDisplay=rate+"% (≈ ₹"+amount+"/"+period+")";
+}else{
+interestDisplay="₹"+interestAmount+"/"+period;
+}
+
+people.push({
+name:name,
+loan:loan,
+interest:interestDisplay,
+received:0,
+status:"Open",
+closeTime:null
+});
+
+save();
+display();
+
+document.getElementById("name").value="";
+document.getElementById("loan").value="";
+document.getElementById("rate").value="";
+document.getElementById("interestAmount").value="";
+
+}
+
+function receive(i){
+
+if(people[i].status!="Open") return;
+
+let amount=prompt("Enter interest received");
+
+if(amount){
+people[i].received += Number(amount);
+save();
+display();
+}
+
+}
+
+function startClose(i){
+
+if(confirm("Close account after 7 hours?")){
+people[i].status="Pending";
+people[i].closeTime=Date.now()+7*60*60*1000;
+save();
+display();
+}
+
+}
+
+function cancelClose(i){
+
+people[i].status="Open";
+people[i].closeTime=null;
+save();
+display();
+
+}
+
+function updateTimers(){
+
+let now=Date.now();
+
+people.forEach(p=>{
+if(p.status=="Pending" && now>=p.closeTime){
+p.status="Closed";
+}
+});
+
+save();
+display();
+
+}
+
+function getRemaining(time){
+
+let diff=time-Date.now();
+
+if(diff<=0) return "Closing...";
+
+let h=Math.floor(diff/3600000);
+let m=Math.floor((diff%3600000)/60000);
+
+return h+"h "+m+"m left";
+
+}
+
+function display(){
+
+let table=document.getElementById("table");
+
+table.innerHTML=`
+<tr>
+<th>Name</th>
+<th>Loan</th>
+<th>Interest</th>
+<th>Received</th>
+<th>Status</th>
+<th>Actions</th>
+</tr>
+`;
+
+people.forEach((p,i)=>{
+
+let row=table.insertRow();
+
+row.insertCell(0).innerHTML=p.name;
+row.insertCell(1).innerHTML="₹ "+p.loan;
+row.insertCell(2).innerHTML=p.interest;
+row.insertCell(3).innerHTML="₹ "+p.received;
+
+let statusHTML="";
+
+if(p.status=="Open"){
+statusHTML="<span class='statusOpen'>Open</span>";
+}
+
+if(p.status=="Pending"){
+statusHTML="<span class='statusPending'>Closing</span><div class='timer'>"+getRemaining(p.closeTime)+"</div>";
+}
+
+if(p.status=="Closed"){
+statusHTML="<span class='statusClosed'>Closed</span>";
+}
+
+row.insertCell(4).innerHTML=statusHTML;
+
+let actions="";
+
+if(p.status=="Open"){
+actions+=`<button class="receive" onclick="receive(${i})">Receive</button> `;
+actions+=`<button class="close" onclick="startClose(${i})">Close</button>`;
+}
+
+if(p.status=="Pending"){
+actions+=`<button class="cancel" onclick="cancelClose(${i})">Cancel Close</button>`;
+}
+
+if(p.status=="Closed"){
+actions="Closed";
+}
+
+row.insertCell(5).innerHTML=actions;
+
+});
+
+}
+
+function searchPerson(){
+
+let input=document.getElementById("search").value.toLowerCase();
+let rows=document.querySelectorAll("#table tr");
+
+rows.forEach((row,i)=>{
+
+if(i==0)return;
+
+let name=row.cells[0].innerText.toLowerCase();
+
+row.style.display=name.includes(input)?"":"none";
+
+});
+
+}
+
+setInterval(updateTimers,60000);
+
+display();
+
+</script>
+
+</body>
+</html>
